@@ -20,13 +20,13 @@ const T = [{ id: 1, password: 'p', passwordHash: 'h', meta_a: 1, meta_b: 2, meta
 for (const [s, r] of [['password', /^password/], ['meta_', /^meta_/], ['address*', /^address/]])
   console.log(s, 'main/string', run(m, T, { excludeKeys: [s] }), '\n   df35/string', run(n, T, { excludeKeys: [s] }), '\n   df35/RegExp', run(n, T, { excludeKeys: [r] }), 'equal', run(m, T, { excludeKeys: [s] }) === run(n, T, { excludeKeys: [r] }));
 console.log('== fuzz');
-let seed = 7; const rnd = (x) => (seed = (seed * 1103515245 + 12345) % 2147483648) % x;
+let seed = 7; const rnd = (x) => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % x; };
 const names = ['a', 'ab', 'a.b', 'b', 'b.a', 'ba', 'a.ab', 'c'];
 const obj = (d) => { const r = {}; for (let i = 0; i <= rnd(3); i++) r[names[rnd(8)]] = d && rnd(2) ? (rnd(2) ? [obj(d - 1)] : obj(d - 1)) : 1; return r; };
 const un = (s) => s.replace(/\\/g, ''); const hdr = (fn, d, opt) => fn(structuredClone(d), opt).split('\n')[0].split(',').filter(Boolean);
 const bad = { b08a: 0, df35: 0 }; let total = 0, ex = null;
 for (let i = 0; i < 20000; i++) {
-  const d = [obj(3)], opt = [{}, X, { arrayIndexesAsKeys: true }][rnd(3)], k = ['a', 'b', 'ab', 'ba'][rnd(4)];
+  const w = rnd(2), d = [w ? { arr: [obj(3)], arrival: 1 } : obj(3)], opt = [{}, X, { arrayIndexesAsKeys: true }][rnd(3)], k = (w ? (opt.arrayIndexesAsKeys ? 'arr.0.' : 'arr.') : '') + ['a', 'b', 'ab', 'ba'][rnd(4)];
   const want = hdr(m, d, opt).filter((h) => un(h) !== k && !un(h).startsWith(k + '.')).join();
   total++;
   for (const [name, fn] of [['b08a', o], ['df35', n]]) { const got = hdr(fn, d, { ...opt, excludeKeys: [k] }).join(); if (got !== want) { bad[name]++; if (name === 'df35') ex ??= JSON.stringify([d, opt, k, got, want]); } }
