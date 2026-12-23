@@ -569,6 +569,15 @@ export function runTests() {
                 assert.equal(csv, 'bazaar\n2');
             });
 
+            it('should exclude keys with nested dots in them under an excluded string key when expanding array objects', () => {
+                const csv = json2csv([{ arr: [{ 'baz.a': 1, bazaar: 2 }] }], {
+                    expandArrayObjects: true,
+                    excludeKeys: ['arr.baz']
+                });
+
+                assert.equal(csv, 'arr.bazaar\n2');
+            });
+
             it('should still exclude keys by partial name with a RegExp', () => {
                 const csv = json2csv([{ id: 1, identifier: 'abc', name: 'foo' }], {
                     excludeKeys: [/^id/]
