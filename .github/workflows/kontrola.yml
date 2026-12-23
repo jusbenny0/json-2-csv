@@ -13,15 +13,17 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: |
           git fetch -q https://github.com/mrodrig/json-2-csv main:upmain
-          git worktree add ../base upmain && ln -s "$PWD/node_modules" ../base/node_modules
-          git worktree add --detach ../merged upmain && (cd ../merged && git -c user.name=x -c user.email=x@x merge -q --no-edit b08a3a11e561377e7af724351b71cbe0209742ff) && ln -s "$PWD/node_modules" ../merged/node_modules
-      - name: STEP base + new tests
+          git fetch -q origin fix/exclude-keys-path-boundary
+          git worktree add ../base upmain
+          for p in old:b08a3a11e561377e7af724351b71cbe0209742ff new:df35df53666755272a77d4367cd956b023edb876; do
+            git worktree add --detach ../${p%%:*} upmain
+            (cd ../${p%%:*} && git -c user.name=x -c user.email=x@x merge -q --no-edit ${p##*:})
+          done
+          for d in base old new; do ln -s "$PWD/node_modules" ../$d/node_modules; (cd ../$d && npx tsc -p tsconfig.build.json); done
+      - name: STEP new tests on base and old
         run: |
-          cd ../base && npx tsc -p tsconfig.build.json && npm test 2>&1 | grep -E 'passing|failing'
-          cp ../merged/test/json2csv.ts test/json2csv.ts
-          npm test > ../n.log 2>&1 || true
-          grep -E 'passing|failing' -A70 ../n.log
-      - name: STEP merged main
-        run: cd ../merged && npm run build 2>&1 | grep -E 'passing|failing|rror'; test -f lib/converter.js
-      - name: STEP behaviour matrix
-        run: node matrix.js ../base ../merged
+          for d in base old; do echo "== $d"; cp ../new/test/json2csv.ts ../$d/test/json2csv.ts; (cd ../$d && npm test > ../$d.log 2>&1 || true); grep -E '[0-9]+ (passing|failing)' -A70 ../$d.log; done
+      - name: STEP merged new
+        run: cd ../new && npm run build > ../new.log 2>&1; grep -E '[0-9]+ (passing|failing)' ../new.log
+      - name: STEP probe
+        run: node matrix2.js ../base ../old ../new
