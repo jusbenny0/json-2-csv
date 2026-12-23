@@ -11,6 +11,8 @@ jobs:
         node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -18,3 +20,16 @@ jobs:
       - run: npm run lint
       - run: npm run coverage
       - run: npm run compile
+      - name: probe
+        if: matrix.node == 24
+        run: |
+          for x in base:0956e39 prev:b08a3a1 next:HEAD; do
+            d=/tmp/${x%%:*}; mkdir -p $d; git archive ${x##*:} src test package.json tsconfig*.json | tar x -C $d; ln -s "$PWD/node_modules" $d/node_modules
+          done
+          npx ts-node -T ci/probe.ts
+          echo "SUITE new tests on base src"
+          cp -r test/. /tmp/base/test/; (cd /tmp/base && npx mocha -r ts-node/register test/index.ts) | grep -A60 -E 'passing' || true
+          echo "SUITE new tests on prev src"
+          rm -rf /tmp/prev/src && git archive HEAD src | tar x -C /tmp/prev
+          sed -i 's/(?=\\\\\\\\\*/(?=\\\\\\\\?/' /tmp/prev/src/json2csv.ts; grep -n 'new RegExp(.\^' /tmp/prev/src/json2csv.ts
+          cp -r test/. /tmp/prev/test/; (cd /tmp/prev && npx mocha -r ts-node/register test/index.ts) | grep -A30 -E 'passing' || true
