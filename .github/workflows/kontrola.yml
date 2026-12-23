@@ -1,0 +1,27 @@
+name: kontrola
+on: [push]
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          git fetch -q https://github.com/mrodrig/json-2-csv main:upmain
+          git worktree add ../base upmain && ln -s "$PWD/node_modules" ../base/node_modules
+          git worktree add --detach ../merged upmain && (cd ../merged && git -c user.name=x -c user.email=x@x merge -q --no-edit b08a3a11e561377e7af724351b71cbe0209742ff) && ln -s "$PWD/node_modules" ../merged/node_modules
+      - name: STEP base + new tests
+        run: |
+          cd ../base && npx tsc -p tsconfig.build.json && npm test 2>&1 | grep -E 'passing|failing'
+          cp ../merged/test/json2csv.ts test/json2csv.ts
+          npm test > ../n.log 2>&1 || true
+          grep -E 'passing|failing' -A70 ../n.log
+      - name: STEP merged main
+        run: cd ../merged && npm run build 2>&1 | grep -E 'passing|failing|rror'; test -f lib/converter.js
+      - name: STEP behaviour matrix
+        run: node matrix.js ../base ../merged
